@@ -1,0 +1,15 @@
+# Store and check out text files with LF on every platform.
+#
+# Without this, core.autocrlf=true on a Windows clone rewrites the working tree
+# to CRLF, and `npm run format:check` fails locally while passing in CI on
+# Linux — the same command giving two answers depending on who runs it.
+* text=auto eol=lf
+
+# Binary files git must never touch.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
