@@ -1,36 +1,53 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useParams } from "react-router-dom";
 
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 
-import { getActorDetails, getActorMovies } from "../features/actors/actorSlice";
+import {
+  useGetActorDetailsQuery,
+  useGetActorMoviesQuery,
+} from "../api/moviesApi";
 
+import ErrorState from "../components/ErrorState";
 import MovieCard from "../components/MovieCard";
 
 function ActorDetailsPage() {
-  const dispatch = useDispatch();
-
   const { id } = useParams();
 
   const [showFullBio, setShowFullBio] = useState(false);
 
-  const { actor, actorMovies, loading } = useSelector((state) => state.actors);
+  const {
+    data: actor,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useGetActorDetailsQuery(id);
+
+  const { data: actorMovies = [] } = useGetActorMoviesQuery(id);
 
   const { items } = useSelector((state) => state.watchlist);
 
-  useEffect(() => {
-    dispatch(getActorDetails(id));
-
-    dispatch(getActorMovies(id));
-
-    window.scrollTo(0, 0);
-  }, [dispatch, id]);
-
-  if (loading || !actor) {
+  if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#020817] text-white">
+      <div
+        className="flex min-h-screen items-center justify-center bg-[#020817] text-white"
+        aria-busy="true"
+      >
         Loading actor details...
+      </div>
+    );
+  }
+
+  if (isError || !actor) {
+    return (
+      <div className="min-h-screen bg-[#020817] px-6 py-16">
+        <ErrorState
+          title="We could not load this actor"
+          error={error}
+          onRetry={refetch}
+        />
       </div>
     );
   }

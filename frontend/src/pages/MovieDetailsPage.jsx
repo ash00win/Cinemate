@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useDispatch, useSelector } from "react-redux";
 
@@ -7,18 +7,19 @@ import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 
 import {
-  getMovieDetails,
-  getSimilarMovies,
-  getMovieVideos,
-  getMovieReviews,
-  getMovieCredits,
-} from "../features/movies/movieSlice";
+  useGetMovieCreditsQuery,
+  useGetMovieDetailsQuery,
+  useGetMovieReviewsQuery,
+  useGetMovieVideosQuery,
+  useGetSimilarMoviesQuery,
+} from "../api/moviesApi";
 
 import {
   createWatchlistItem,
   deleteWatchlistItem,
 } from "../features/watchlist/watchlistSlice";
 
+import ErrorState from "../components/ErrorState";
 import MovieCard from "../components/MovieCard";
 
 function MovieDetailsPage() {
@@ -28,39 +29,35 @@ function MovieDetailsPage() {
 
   const [showTrailer, setShowTrailer] = useState(false);
 
+  const [showAllReviews, setShowAllReviews] = useState(false);
+
   const {
-    selectedMovie,
-    similarMovies,
-    movieVideos,
-    movieReviews,
-    loadingDetails,
-    movieCredits,
+    data: selectedMovie,
+    isLoading: loadingDetails,
+    isError,
     error,
-  } = useSelector((state) => state.movies);
+    refetch,
+  } = useGetMovieDetailsQuery(id);
+
+  // Secondary panels: each renders independently, so a failing reviews call no
+  // longer blanks the whole page.
+  const { data: similar } = useGetSimilarMoviesQuery(id);
+  const { data: videos } = useGetMovieVideosQuery(id);
+  const { data: reviews } = useGetMovieReviewsQuery(id);
+  const { data: movieCredits = [] } = useGetMovieCreditsQuery(id);
+
+  const similarMovies = similar?.results ?? [];
+  const movieReviews = reviews?.results ?? [];
 
   const { items } = useSelector((state) => state.watchlist);
 
-  useEffect(() => {
-    dispatch(getMovieDetails(id));
-
-    dispatch(getMovieVideos(id));
-
-    dispatch(getSimilarMovies(id));
-
-    dispatch(getMovieReviews(id));
-
-    dispatch(getMovieCredits(id));
-  }, [dispatch, id]);
-  const [showAllReviews, setShowAllReviews] = useState(false);
-  const trailer = useMemo(() => {
-    if (!movieVideos?.length) {
-      return null;
-    }
-
-    return movieVideos.find(
-      (video) => video.site === "YouTube" && video.type === "Trailer",
-    );
-  }, [movieVideos]);
+  const trailer = useMemo(
+    () =>
+      videos?.results?.find(
+        (video) => video.site === "YouTube" && video.type === "Trailer",
+      ) ?? null,
+    [videos],
+  );
 
   const watchlistItem = items.find(
     (item) => item.tmdb_movie_id === selectedMovie?.id,
@@ -129,12 +126,16 @@ function MovieDetailsPage() {
     );
   }
 
-  if (error) {
-    return <p className="text-red-500">{error}</p>;
-  }
-
-  if (!selectedMovie) {
-    return null;
+  if (isError || !selectedMovie) {
+    return (
+      <div className="min-h-screen bg-[#020817] px-6 py-16">
+        <ErrorState
+          title="We could not load this film"
+          error={error}
+          onRetry={refetch}
+        />
+      </div>
+    );
   }
 
   return (

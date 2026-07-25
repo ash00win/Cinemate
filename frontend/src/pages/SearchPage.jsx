@@ -1,65 +1,69 @@
-import { useEffect } from "react";
+import { useSelector } from "react-redux";
 
-import { useDispatch, useSelector } from "react-redux";
+import { useLocation, useSearchParams } from "react-router-dom";
 
-import { useSearchParams, useLocation } from "react-router-dom";
+import { useSearchMoviesQuery } from "../api/moviesApi";
 
-import { fetchSearchResults } from "../features/movies/searchSlice";
-
+import ErrorState from "../components/ErrorState";
 import MovieCard from "../components/MovieCard";
+import MovieCardSkeleton from "../components/MovieCardSkeleton";
 
 function SearchPage() {
-  const dispatch = useDispatch();
-
   const location = useLocation();
 
   const [searchParams] = useSearchParams();
 
-  const query = searchParams.get("q") || "";
+  const query = (searchParams.get("q") || "").trim();
 
   // MOVIES PASSED FROM VIEW ALL
   const passedMovies = location.state?.movies || [];
 
   const passedTitle = location.state?.title || "Search Results";
 
-  const { results, loading, error } = useSelector((state) => state.search);
-
-  const { items } = useSelector((state) => state.watchlist);
-
   // CHECK WHETHER PAGE IS OPENED FROM VIEW ALL
   const isViewAllPage = passedMovies.length > 0;
 
-  useEffect(() => {
-    // DON'T RUN SEARCH API FOR VIEW ALL PAGES
-    if (isViewAllPage) return;
+  const { data, isError, error, refetch, isFetching } = useSearchMoviesQuery(
+    query,
+    { skip: isViewAllPage || !query },
+  );
 
-    const trimmedQuery = query.trim();
+  const { items } = useSelector((state) => state.watchlist);
 
-    if (!trimmedQuery) return;
+  // The old reducer only assigned results when the payload was non-empty, so a
+  // search with no matches silently left the previous search's films on screen.
+  const moviesToRender = isViewAllPage ? passedMovies : (data?.results ?? []);
 
-    dispatch(fetchSearchResults(trimmedQuery));
-  }, [dispatch, query, isViewAllPage]);
+  const pageTitle = isViewAllPage ? passedTitle : "Search Results";
 
-  const moviesToRender = isViewAllPage ? passedMovies : results;
-
-  const pageTitle = isViewAllPage ? passedTitle : `Search Results`;
-
-  if (loading) {
+  if (!isViewAllPage && !query) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-2xl font-semibold text-slate-300">
-          Searching movies...
+        <p className="text-lg text-slate-400">
+          Type a title in the search box to begin.
         </p>
       </div>
     );
   }
 
-  if (error) {
+  if (isFetching) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-lg font-medium text-red-500">Search failed</p>
+      <div className="space-y-10" aria-busy="true">
+        <div className="h-12 w-72 animate-pulse rounded-2xl bg-slate-800" />
+
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {Array.from({ length: 12 }).map((_, index) => (
+            <MovieCardSkeleton key={index} />
+          ))}
+        </div>
+
+        <span className="sr-only">Searching movies</span>
       </div>
     );
+  }
+
+  if (isError) {
+    return <ErrorState title="Search failed" error={error} onRetry={refetch} />;
   }
 
   return (

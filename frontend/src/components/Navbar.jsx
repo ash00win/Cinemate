@@ -6,9 +6,9 @@ import { useEffect, useState, useMemo, useRef } from "react";
 
 import debounce from "lodash/debounce";
 
-import { logout } from "../features/auth/authSlice";
+import { useLazySearchMoviesQuery } from "../api/moviesApi";
 
-import { fetchSearchSuggestions } from "../services/movieService";
+import { logout } from "../features/auth/authSlice";
 
 function Navbar() {
   const dispatch = useDispatch();
@@ -19,23 +19,31 @@ function Navbar() {
 
   const { token } = useSelector((state) => state.auth);
 
-  const [searchQuery, setSearchQuery] = useState("");
+  const urlQuery = new URLSearchParams(location.search).get("q") || "";
 
-  const [suggestions, setSuggestions] = useState([]);
-
-  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [searchQuery, setSearchQuery] = useState(urlQuery);
 
   const [showSuggestions, setShowSuggestions] = useState(false);
 
+  // preferCacheValue: retyping a query that was just searched costs nothing.
+  const [runSearch, { data: suggestionData, isFetching: loadingSuggestions }] =
+    useLazySearchMoviesQuery();
+
+  const suggestions = (suggestionData?.results ?? []).slice(0, 5);
+
   const searchRef = useRef(null);
 
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
+  // Keep the box in step with the URL (back button, a shared /search?q= link)
+  // without mirroring it in an effect. Adjusting state during render like this
+  // is React's documented pattern for "reset state when a value changes"; the
+  // effect version fires a second render pass every navigation.
+  const [syncedQuery, setSyncedQuery] = useState(urlQuery);
 
-    const query = params.get("q") || "";
+  if (urlQuery !== syncedQuery) {
+    setSyncedQuery(urlQuery);
 
-    setSearchQuery(query);
-  }, [location.search]);
+    setSearchQuery(urlQuery);
+  }
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -53,30 +61,26 @@ function Navbar() {
 
   const debouncedSearch = useMemo(
     () =>
-      debounce(async (query) => {
+      debounce((query) => {
         if (!query.trim()) {
-          setSuggestions([]);
+          setShowSuggestions(false);
 
           return;
         }
 
-        try {
-          setLoadingSuggestions(true);
+        // A failed lookup is not worth interrupting the user for: the dropdown
+        // simply stays empty and they can still submit the form.
+        runSearch(query.trim(), true);
 
-          const results = await fetchSearchSuggestions(query);
-
-          setSuggestions(results.slice(0, 5));
-
-          setShowSuggestions(true);
-        } catch (error) {
-          console.log(error);
-        } finally {
-          setLoadingSuggestions(false);
-        }
+        setShowSuggestions(true);
       }, 500),
 
-    [],
+    [runSearch],
   );
+
+  // Without this a pending debounce fires after unmount and sets state on a
+  // dead component.
+  useEffect(() => () => debouncedSearch.cancel(), [debouncedSearch]);
 
   const handleLogout = () => {
     dispatch(logout());
@@ -93,7 +97,7 @@ function Navbar() {
 
     setShowSuggestions(false);
 
-    navigate(`/search?q=${trimmedQuery}`);
+    navigate(`/search?q=${encodeURIComponent(trimmedQuery)}`);
   };
 
   const handleInputChange = (e) => {
@@ -128,9 +132,14 @@ function Navbar() {
           {/* SEARCH */}
 
           <div className="relative hidden md:block" ref={searchRef}>
-            <form onSubmit={handleSearch}>
+            <form onSubmit={handleSearch} role="search">
+              <label htmlFor="navbar-search" className="sr-only">
+                Search movies
+              </label>
+
               <input
-                type="text"
+                id="navbar-search"
+                type="search"
                 placeholder="Search movies..."
                 value={searchQuery}
                 onChange={handleInputChange}
@@ -190,12 +199,25 @@ function Navbar() {
               Home
             </Link>
 
-            <Link
-              to="/watchlist"
-              className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur-xl transition hover:bg-white/20"
-            >
-              Watchlist
-            </Link>
+            {/* Both of these are behind ProtectedRoute, so showing them while
+                signed out only sends the user to a login they cannot skip. */}
+            {token && (
+              <>
+                <Link
+                  to="/watchlist"
+                  className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur-xl transition hover:bg-white/20"
+                >
+                  Watchlist
+                </Link>
+
+                <Link
+                  to="/comparisons"
+                  className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur-xl transition hover:bg-white/20"
+                >
+                  Compare
+                </Link>
+              </>
+            )}
 
             {!token ? (
               <>
