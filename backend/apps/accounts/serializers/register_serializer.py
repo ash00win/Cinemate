@@ -3,7 +3,6 @@ import uuid
 
 from django.conf import settings
 from django.core.mail import send_mail
-
 from rest_framework import serializers
 
 from apps.accounts.models import User
@@ -40,9 +39,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             )
 
         if not re.search(r"\d", value):
-            raise serializers.ValidationError(
-                "Password must contain a number."
-            )
+            raise serializers.ValidationError("Password must contain a number.")
 
         if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", value):
             raise serializers.ValidationError(
@@ -66,10 +63,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 
         user.save()
 
-        verification_url = (
-    f"http://localhost:5173/verify/"
-    f"{verification_token}"
-)
+        verification_url = f"{settings.FRONTEND_URL}/verify/{verification_token}"
 
         send_mail(
             subject="Verify your Cinemate account",
