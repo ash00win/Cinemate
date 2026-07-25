@@ -1,35 +1,24 @@
 from datetime import datetime
 
-import requests
-
-from django.conf import settings
-
-from .tmdb_client import TMDBClient
-
+from ..utils.image_helper import build_image_url
 from ..utils.movie_transformer import (
+    PLACEHOLDER_IMAGE,
     transform_movie,
     transform_movie_list,
 )
-
-BASE_URL = "https://api.themoviedb.org/3"
+from .tmdb_client import TMDBClient
 
 client = TMDBClient()
 
 
 def get_trending_movies(page=1):
-    data = client.get(
-        "/trending/movie/week",
-        params={"page": page},
-    )
+    data = client.get("/trending/movie/week", params={"page": page})
 
     return transform_movie_list(data)
 
 
 def get_popular_movies(page=1):
-    data = client.get(
-        "/movie/popular",
-        params={"page": page},
-    )
+    data = client.get("/movie/popular", params={"page": page})
 
     return transform_movie_list(data)
 
@@ -56,16 +45,15 @@ def get_upcoming_movies():
             continue
 
         try:
-            movie_year = int(
-                release_date[:4]
-            )
-
-            # remove ancient movies only
-            if movie_year >= current_year - 1:
-                filtered_results.append(movie)
-
-        except:
+            movie_year = int(release_date[:4])
+        except (TypeError, ValueError):
+            # TMDB occasionally returns a malformed date; skip that row rather
+            # than fail the whole listing.
             continue
+
+        # remove ancient movies only
+        if movie_year >= current_year - 1:
+            filtered_results.append(movie)
 
     transformed_data["results"] = filtered_results
 
@@ -87,136 +75,118 @@ def get_movies_by_genre(genre_id, page=1):
 def search_movies(query):
     data = client.search_movies(query)
 
-    if not data or "results" not in data:
-        return {
-            "page": 1,
-            "results": [],
-            "total_pages": 1,
-            "total_results": 0,
-        }
-
     return transform_movie_list(data)
 
 
 def get_movie_details(movie_id):
-    data = client.get(f"/movie/{movie_id}")
-
-    return transform_movie(data)
+    return transform_movie(client.get_detail(f"/movie/{movie_id}"))
 
 
 def get_similar_movies(movie_id):
-    data = client.get(
-        f"/movie/{movie_id}/similar"
-    )
+    data = client.get(f"/movie/{movie_id}/similar")
 
     return transform_movie_list(data)
 
 
 def get_movie_videos(movie_id):
-    return client.get(
-        f"/movie/{movie_id}/videos"
-    )
+    return client.get(f"/movie/{movie_id}/videos")
 
 
 def get_movie_reviews(movie_id):
-    return client.get(
-        f"/movie/{movie_id}/reviews"
-    )
+    return client.get(f"/movie/{movie_id}/reviews")
 
 
 def get_movie_summary(movie_id):
-    data = client.get(f"/movie/{movie_id}")
+    """
+    The compact shape embedded in a watchlist or comparison row.
 
-    return transform_movie(data)
+    Same upstream call as get_movie_details, so the two share a cache entry.
+    """
+    return transform_movie(client.get_detail(f"/movie/{movie_id}"))
+
+
+# Shown in place of a film TMDB will no longer serve. Returning None instead
+# would put a null where every card in the UI expects an object.
+UNAVAILABLE_MOVIE = {
+    "id": None,
+    "title": "Title unavailable",
+    "overview": "",
+    "poster_url": PLACEHOLDER_IMAGE,
+    "backdrop_url": PLACEHOLDER_IMAGE,
+    "release_date": None,
+    "rating": 0,
+    "vote_count": 0,
+    "popularity": 0,
+    "runtime": None,
+    "original_language": None,
+    "status": None,
+    "adult": False,
+}
+
+
+def get_movie_summaries(movie_ids):
+    """
+    Summaries for many films, keyed by TMDB id.
+
+    One call for a whole page of watchlist rows instead of one per row.
+    """
+    unique_ids = list(dict.fromkeys(movie_ids))
+
+    if not unique_ids:
+        return {}
+
+    raw = client.get_details_bulk(
+        {movie_id: f"/movie/{movie_id}" for movie_id in unique_ids}
+    )
+
+    return {
+        movie_id: (
+            transform_movie(raw[movie_id])
+            if movie_id in raw
+            else {**UNAVAILABLE_MOVIE, "id": movie_id}
+        )
+        for movie_id in unique_ids
+    }
 
 
 def get_movie_credits(movie_id):
-    endpoint = f"/movie/{movie_id}/credits"
-
-    response = requests.get(
-        f"{BASE_URL}{endpoint}",
-        params={
-            "api_key": settings.TMDB_API_KEY,
-        },
-    )
-
-    response.raise_for_status()
-
-    data = response.json()
-
-    cast = data.get("cast", [])
+    data = client.get_detail(f"/movie/{movie_id}/credits")
 
     return [
         {
             "id": actor["id"],
             "name": actor["name"],
-            "character": actor["character"],
-            "profile_url": (
-                f"https://image.tmdb.org/t/p/w500{actor['profile_path']}"
-                if actor.get("profile_path")
-                else None
-            ),
+            "character": actor.get("character"),
+            "profile_url": build_image_url(actor.get("profile_path")),
         }
-        for actor in cast[:15]
+        for actor in data.get("cast", [])[:15]
     ]
-    
-    
+
+
 def get_actor_details(actor_id):
-    response = requests.get(
-        f"{BASE_URL}/person/{actor_id}",
-        params={
-            "api_key": settings.TMDB_API_KEY,
-        },
-    )
-
-    response.raise_for_status()
-
-    data = response.json()
+    data = client.get_detail(f"/person/{actor_id}")
 
     return {
-        "id": data["id"],
-        "name": data["name"],
-        "biography": data["biography"],
+        "id": data.get("id"),
+        "name": data.get("name"),
+        "biography": data.get("biography"),
         "birthday": data.get("birthday"),
         "place_of_birth": data.get("place_of_birth"),
         "popularity": data.get("popularity"),
-        "profile_url": (
-            f"https://image.tmdb.org/t/p/w500{data['profile_path']}"
-            if data.get("profile_path")
-            else None
-        ),
+        "profile_url": build_image_url(data.get("profile_path")),
     }
-    
-    
+
+
 def get_actor_movies(actor_id):
-    response = requests.get(
-        f"{BASE_URL}/person/{actor_id}/movie_credits",
-        params={
-            "api_key": settings.TMDB_API_KEY,
-        },
-    )
+    data = client.get_detail(f"/person/{actor_id}/movie_credits")
 
-    response.raise_for_status()
-
-    data = response.json()
-
-    cast_movies = data.get("cast", [])
-
-    transformed_movies = []
-
-    for movie in cast_movies:
-        transformed_movies.append(
-            {
-                "id": movie["id"],
-                "title": movie["title"],
-                "poster_url": (
-                    f"https://image.tmdb.org/t/p/w500{movie['poster_path']}"
-                    if movie.get("poster_path")
-                    else None
-                ),
-                "rating": movie.get("vote_average", 0),
-                "release_date": movie.get("release_date"),
-            }
-        )
-
-    return transformed_movies[:20]
+    return [
+        {
+            "id": movie.get("id"),
+            "title": movie.get("title"),
+            "poster_url": build_image_url(movie.get("poster_path")),
+            "rating": movie.get("vote_average", 0),
+            "release_date": movie.get("release_date"),
+        }
+        for movie in data.get("cast", [])[:20]
+    ]
