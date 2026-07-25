@@ -2,12 +2,28 @@
 .env
 .env.*
 
-# Python virtualenv variants
+# ...but the templates are the point of having them committed. This must come
+# after the .env.* rule above, or git never sees it.
+!.env.example
+
+# Python virtual environments
+.venv/
+venv/
 env/
 ENV/
 
+# Python bytecode and tool caches
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+
 # Mac/Linux metadata
 *.swp
+.DS_Store
 
 # Build artifacts
 build/
@@ -15,16 +31,13 @@ dist/
 
 # Coverage
 coverage.xml
+.coverage
+htmlcov/
+coverage/
 
-# JetBrains IDEs
+# Editors
 .idea/
+.vscode/
 
 # Django collected static files
 backend/staticfiles/
-
-# React environment files
-frontend/.env
-frontend/.env.local
-
-__pycache__/
-*.pyc

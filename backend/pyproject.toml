@@ -1,0 +1,41 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+exclude = [
+    "migrations",
+    ".venv",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # bugbear
+    "UP",  # pyupgrade
+    "DJ",  # flake8-django
+]
+ignore = [
+    "E501",  # line length is black's job, not ruff's
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Settings modules are built out of star imports by design.
+"config/settings/*.py" = ["F403", "F405"]
+
+# DJ001 wants "" instead of NULL on a nullable CharField. Here NULL is the
+# safer value: verification_token is looked up by equality, and an empty-string
+# sentinel would let a request carrying an empty token match every already-
+# verified account.
+"apps/accounts/models.py" = ["DJ001"]
+
+[tool.black]
+line-length = 88
+target-version = ["py312"]
+extend-exclude = "migrations|\\.venv"

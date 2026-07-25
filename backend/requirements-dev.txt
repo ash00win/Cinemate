@@ -1,0 +1,11 @@
+# Everything the app needs, plus the tools that only ever run on a developer
+# machine or in CI. Production installs requirements.txt alone.
+-r requirements.txt
+
+black==26.5.1
+factory_boy==3.3.3
+pytest==9.1.1
+pytest-cov==7.1.0
+pytest-django==4.12.0
+responses==0.26.2
+ruff==0.16.0
