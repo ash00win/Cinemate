@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { getWatchlist } from "../features/watchlist/watchlistSlice";
 
+import ErrorState from "../components/ErrorState";
 import MovieCard from "../components/MovieCard";
 
 function WatchlistPage() {
@@ -58,8 +59,12 @@ function WatchlistPage() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#020817] text-red-500">
-        {JSON.stringify(error)}
+      <div className="min-h-screen bg-[#020817] px-6 py-16">
+        <ErrorState
+          title="We could not load your watchlist"
+          error={{ data: error }}
+          onRetry={() => dispatch(getWatchlist())}
+        />
       </div>
     );
   }

@@ -1,8 +1,10 @@
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { motion } from "framer-motion";
+
+import toast from "react-hot-toast";
 
 import {
   createWatchlistItem,
@@ -12,8 +14,24 @@ import {
 function MovieCard({ movie, isInWatchlist = false, watchlistId = null }) {
   const dispatch = useDispatch();
 
+  const navigate = useNavigate();
+
+  const token = useSelector((state) => state.auth.token);
+
+  // A watchlist row whose film TMDB no longer serves arrives without an id.
+  if (!movie) return null;
+
   const handleWatchlist = (e) => {
     e.preventDefault();
+
+    if (!token) {
+      // Dispatching anyway would just 401. Send them somewhere they can act.
+      toast("Sign in to build your watchlist.");
+
+      navigate("/login");
+
+      return;
+    }
 
     if (isInWatchlist && watchlistId) {
       dispatch(deleteWatchlistItem(watchlistId));
@@ -68,9 +86,16 @@ function MovieCard({ movie, isInWatchlist = false, watchlistId = null }) {
 
             {/* BUTTON */}
 
+            {/* The visible label alone reads as "Remove" out of context, so
+                the accessible name names the film. */}
             <button
               onClick={handleWatchlist}
-              className={`mt-4 w-full rounded-xl py-2 text-sm font-semibold transition-all duration-200 hover:scale-[1.02] ${
+              aria-label={
+                isInWatchlist
+                  ? `Remove ${movie.title} from your watchlist`
+                  : `Add ${movie.title} to your watchlist`
+              }
+              className={`mt-4 w-full rounded-xl py-2 text-sm font-semibold text-white transition-all duration-200 hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                 isInWatchlist
                   ? "bg-red-500 hover:bg-red-600"
                   : "bg-green-500 hover:bg-green-600"
