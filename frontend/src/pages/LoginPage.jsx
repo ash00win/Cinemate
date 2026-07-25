@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import toast from "react-hot-toast";
 import { login, clearAuthMessages } from "../features/auth/authSlice";
@@ -25,6 +25,13 @@ function LoginPage() {
       navigate("/");
     }
   }, [isAuthenticated, navigate]);
+
+  // The axios interceptor redirects here with ?expired=1 once a refresh token
+  // is no longer accepted. Without this the user is bounced to a login screen
+  // with no explanation of why they were signed out.
+  const [searchParams] = useSearchParams();
+
+  const sessionExpired = searchParams.get("expired") === "1";
 
   useEffect(() => {
     if (error) {
@@ -72,6 +79,15 @@ function LoginPage() {
             Continue your cinematic journey.
           </p>
         </div>
+
+        {sessionExpired && (
+          <div
+            role="status"
+            className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-5 py-4 text-sm text-amber-200"
+          >
+            Your session expired. Please sign in again.
+          </div>
+        )}
 
         {/* FORM */}
 

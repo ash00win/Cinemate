@@ -1,12 +1,11 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 
 import { registerUser, loginUser } from "../../services/authService";
+import { tokenStorage } from "../../api/axios";
 
-const userToken = localStorage.getItem("token");
+const userToken = tokenStorage.getAccess();
 
-const userData = localStorage.getItem("user")
-  ? JSON.parse(localStorage.getItem("user"))
-  : null;
+const userData = tokenStorage.getUser();
 
 export const register = createAsyncThunk(
   "auth/register",
@@ -55,9 +54,7 @@ const authSlice = createSlice({
 
   reducers: {
     logout: (state) => {
-      localStorage.removeItem("token");
-
-      localStorage.removeItem("user");
+      tokenStorage.clear();
 
       state.token = null;
 
@@ -116,9 +113,13 @@ const authSlice = createSlice({
 
         state.isAuthenticated = true;
 
-        localStorage.setItem("token", action.payload.access);
-
-        localStorage.setItem("user", JSON.stringify(action.payload.user));
+        // The refresh token is what keeps the session alive past the access
+        // token's one-hour lifetime; dropping it logs the user out silently.
+        tokenStorage.save({
+          access: action.payload.access,
+          refresh: action.payload.refresh,
+          user: action.payload.user,
+        });
       })
 
       .addCase(login.rejected, (state, action) => {

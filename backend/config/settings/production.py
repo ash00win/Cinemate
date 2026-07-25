@@ -11,6 +11,26 @@ from .base import *  # noqa: F401,F403
 
 DEBUG = False
 
+# base.py gives these development defaults so that tests and `manage.py check`
+# run without a .env file. Re-reading them here with no default restores the
+# fail-loudly contract for the only environment where it matters.
+SECRET_KEY = env("SECRET_KEY")
+TMDB_API_KEY = env("TMDB_API_KEY")
+
+# Verification emails must link at the deployed frontend, never at localhost.
+FRONTEND_URL = env("FRONTEND_URL").rstrip("/")
+
+# Real mail delivery. Without this the console backend silently swallows every
+# verification email and no account can ever be activated.
+EMAIL_BACKEND = env(
+    "EMAIL_BACKEND",
+    default="django.core.mail.backends.smtp.EmailBackend",
+)
+EMAIL_HOST = env("EMAIL_HOST")
+EMAIL_HOST_USER = env("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default=EMAIL_HOST_USER)
+
 # Hosts this app may serve. Render injects RENDER_EXTERNAL_HOSTNAME at runtime,
 # so the service works on its default *.onrender.com domain with no extra config.
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])

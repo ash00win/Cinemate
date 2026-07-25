@@ -1,9 +1,6 @@
 from django.contrib.auth import authenticate
-
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
-
-from apps.accounts.models import User
 
 
 class LoginSerializer(serializers.Serializer):
@@ -24,9 +21,7 @@ class LoginSerializer(serializers.Serializer):
         )
 
         if not user:
-            raise serializers.ValidationError(
-                "Invalid credentials."
-            )
+            raise serializers.ValidationError("Invalid credentials.")
 
         if not user.is_verified:
             raise serializers.ValidationError(

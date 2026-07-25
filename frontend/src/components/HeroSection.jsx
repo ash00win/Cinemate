@@ -1,41 +1,38 @@
 import { useEffect, useState } from "react";
 
-import { useDispatch, useSelector } from "react-redux";
-
 import { motion, AnimatePresence } from "framer-motion";
 
 import { ChevronLeft, ChevronRight, Play, Info } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
 
-import { getTrendingMovies } from "../features/movies/movieSlice";
+import { useGetTrendingMoviesQuery } from "../api/moviesApi";
 
 function HeroSection() {
-  const dispatch = useDispatch();
-
   const navigate = useNavigate();
 
-  const { trendingMovies } = useSelector((state) => state.movies);
+  // HomePage runs the same query. RTK Query dedupes them into one request and
+  // shares the result, which is what the old "only dispatch if empty" guard was
+  // trying to do by hand.
+  const { data } = useGetTrendingMoviesQuery(1);
+
+  const trendingMovies = data?.results ?? [];
 
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  useEffect(() => {
-    if (!trendingMovies?.length) {
-      dispatch(getTrendingMovies(1));
-    }
-  }, [dispatch, trendingMovies.length]);
+  const slideCount = trendingMovies.length;
 
   useEffect(() => {
+    if (slideCount < 2) return;
+
     const interval = setInterval(() => {
-      setCurrentIndex((prev) =>
-        prev === trendingMovies.length - 1 ? 0 : prev + 1,
-      );
+      setCurrentIndex((prev) => (prev === slideCount - 1 ? 0 : prev + 1));
     }, 6000);
 
     return () => clearInterval(interval);
-  }, [trendingMovies]);
+  }, [slideCount]);
 
-  if (!trendingMovies?.length) return null;
+  if (!slideCount) return null;
 
   const movie = trendingMovies[currentIndex];
 

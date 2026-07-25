@@ -1,8 +1,6 @@
 from rest_framework import serializers
 
-from apps.movies.services.movie_service import (
-    get_movie_summary,
-)
+from apps.movies.services.movie_service import get_movie_summaries
 
 from .models import (
     Comparison,
@@ -10,9 +8,7 @@ from .models import (
 )
 
 
-class ComparisonMovieSerializer(
-    serializers.ModelSerializer
-):
+class ComparisonMovieSerializer(serializers.ModelSerializer):
     movie = serializers.SerializerMethodField()
 
     class Meta:
@@ -25,14 +21,15 @@ class ComparisonMovieSerializer(
         ]
 
     def get_movie(self, obj):
-        return get_movie_summary(
-            obj.tmdb_movie_id
-        )
+        summaries = self.context.get("movie_summaries")
+
+        if summaries is None:
+            summaries = get_movie_summaries([obj.tmdb_movie_id])
+
+        return summaries.get(obj.tmdb_movie_id)
 
 
-class ComparisonSerializer(
-    serializers.ModelSerializer
-):
+class ComparisonSerializer(serializers.ModelSerializer):
     movies = ComparisonMovieSerializer(
         many=True,
         read_only=True,
@@ -47,3 +44,23 @@ class ComparisonSerializer(
             "movies",
             "created_at",
         ]
+
+    @staticmethod
+    def build_context(comparisons, base_context=None):
+        """
+        Pre-resolve every film across every comparison in one batched call.
+
+        A comparison list is doubly nested — comparisons, then movies within
+        each — so leaving each leaf to fetch itself is the worst case for the
+        N+1 the batch exists to remove.
+        """
+        movie_ids = [
+            movie.tmdb_movie_id
+            for comparison in comparisons
+            for movie in comparison.movies.all()
+        ]
+
+        return {
+            **(base_context or {}),
+            "movie_summaries": get_movie_summaries(movie_ids),
+        }

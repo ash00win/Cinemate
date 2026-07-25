@@ -1,14 +1,12 @@
 from django.contrib.auth import get_user_model
-
-from rest_framework import generics
-from rest_framework import permissions
-from rest_framework.views import APIView
+from rest_framework import generics, permissions, status
 from rest_framework.response import Response
-from rest_framework import status
+from rest_framework.views import APIView
 
+from .serializers.login_serializer import LoginSerializer
 from .serializers.register_serializer import RegisterSerializer
 from .serializers.user_serializer import UserSerializer
-from .serializers.login_serializer import LoginSerializer
+
 User = get_user_model()
 
 
@@ -34,9 +32,7 @@ class VerifyEmailView(APIView):
 
     def get(self, request, token):
         try:
-            user = User.objects.get(
-                verification_token=token
-            )
+            user = User.objects.get(verification_token=token)
 
             user.is_verified = True
 
@@ -45,36 +41,24 @@ class VerifyEmailView(APIView):
             user.save()
 
             return Response(
-                {
-                    "message": (
-                        "Email verified successfully."
-                    )
-                },
+                {"message": ("Email verified successfully.")},
                 status=status.HTTP_200_OK,
             )
 
         except User.DoesNotExist:
             return Response(
-                {
-                    "error": (
-                        "Invalid verification token."
-                    )
-                },
+                {"error": ("Invalid verification token.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-            
-            
+
+
 class LoginView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        serializer = LoginSerializer(
-            data=request.data
-        )
+        serializer = LoginSerializer(data=request.data)
 
-        serializer.is_valid(
-            raise_exception=True
-        )
+        serializer.is_valid(raise_exception=True)
 
         return Response(
             serializer.validated_data,

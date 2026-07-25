@@ -9,13 +9,9 @@ class Comparison(models.Model):
         related_name="comparisons",
     )
 
-    title = models.CharField(
-        max_length=255
-    )
+    title = models.CharField(max_length=255)
 
-    created_at = models.DateTimeField(
-        auto_now_add=True
-    )
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -45,7 +41,4 @@ class ComparisonMovie(models.Model):
         ]
 
     def __str__(self):
-        return (
-            f"{self.comparison.title} - "
-            f"{self.tmdb_movie_id}"
-        )
+        return f"{self.comparison.title} - " f"{self.tmdb_movie_id}"
